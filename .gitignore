@@ -1,0 +1,4 @@
+.env
+.venv/
+report_output.json
+__pycache__/
