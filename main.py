@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ai_analyzer import analyze_scan_result
+from cache import get_cached_report, save_cached_report
 from scanner import scan_website
 
 
@@ -18,6 +19,7 @@ def _print_summary(full_report: dict[str, Any], output_path: Path) -> None:
     analysis = full_report["ai_analysis"]
     report = analysis["report"]
     tokens = analysis["token_usage"]
+    cache_info = full_report.get("cache_info", {"hit": False})
 
     print("\n" + "=" * 68)
     print("  GEO & AI Security Scanner 体检报告摘要")
@@ -25,6 +27,10 @@ def _print_summary(full_report: dict[str, Any], output_path: Path) -> None:
     print(f"目标站点 : {meta['final_url']} (HTTP {meta['http_status']})")
     print(f"核心词   : {meta['keyword']}")
     print(f"分析模式 : {analysis['analysis_mode']} ({analysis.get('model') or 'rule-only'})")
+    if cache_info.get("hit"):
+        print(f"缓存状态 : ⚡ 命中 7 天本地缓存 (0 Token) | 过期时间: {cache_info['expires_at']}")
+    else:
+        print("缓存状态 : 实时扫描")
     if analysis.get("fallback_reason"):
         print(f"降级提示 : {analysis['fallback_reason']}")
     if meta.get("fetch_error"):
@@ -86,9 +92,14 @@ def _print_summary(full_report: dict[str, Any], output_path: Path) -> None:
         print(f"      执行: {act['action_detail']}")
 
     print("-" * 68)
+    display_tokens = (
+        {"prompt_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+        if cache_info.get("hit")
+        else tokens
+    )
     print(
-        f"本次 LLM Token 消耗: Input={tokens['prompt_tokens']}, "
-        f"Output={tokens['output_tokens']}, Total={tokens['total_tokens']}"
+        f"本次实际 Token 消耗: Input={display_tokens['prompt_tokens']}, "
+        f"Output={display_tokens['output_tokens']}, Total={display_tokens['total_tokens']}"
     )
     print(f"完整 JSON 报告已保存至: {output_path.resolve()}")
     print("=" * 68 + "\n")
@@ -107,9 +118,20 @@ def main() -> int:
         help="完整报告输出 JSON 路径（默认 report_output.json）",
     )
     parser.add_argument(
+        "--lang",
+        choices=["zh", "en"],
+        default="zh",
+        help="AI 报告输出语言（zh 或 en，默认 zh）",
+    )
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="跳过 7 天缓存，强制重新扫描",
+    )
+    parser.add_argument(
         "--no-ai",
         action="store_true",
-        help="跳过大模型调用，仅运行 0 Token 规则报告（用于离线调试）",
+        help="跳过大模型调用，仅运行 0 Token 规则报告",
     )
     args = parser.parse_args()
 
@@ -120,24 +142,34 @@ def main() -> int:
         print("错误：URL 和关键词均不能为空。", file=sys.stderr)
         return 1
 
-    print(f"[1/2] 正在执行 0 Token 网页抓取与安全合规扫描: {url} ...")
-    try:
-        scan_data = scan_website(url, keyword)
-    except Exception as exc:
-        print(f"扫描初始化失败: {exc}", file=sys.stderr)
-        return 1
+    full_report: dict[str, Any] | None = None
+    if not args.refresh and not args.no_ai:
+        full_report = get_cached_report(url, keyword, lang=args.lang)
 
-    print("[2/2] 正在生成 GEO 模拟推荐评估与修复建议 ...")
-    ai_analysis = analyze_scan_result(
-        scan_data=scan_data,
-        keyword=keyword,
-        use_ai=not args.no_ai,
-    )
+    if full_report is None:
+        print(f"[1/2] 正在执行 0 Token 网页抓取与安全合规扫描: {url} ...")
+        try:
+            scan_data = scan_website(url, keyword)
+        except Exception as exc:
+            print(f"扫描初始化失败: {exc}", file=sys.stderr)
+            return 1
 
-    full_report = {
-        "scan_data": scan_data,
-        "ai_analysis": ai_analysis,
-    }
+        print(f"[2/2] 正在生成 GEO 模拟推荐评估与修复建议 (lang={args.lang}) ...")
+        ai_analysis = analyze_scan_result(
+            scan_data=scan_data,
+            keyword=keyword,
+            use_ai=not args.no_ai,
+            lang=args.lang,
+        )
+
+        full_report = {
+            "scan_data": scan_data,
+            "ai_analysis": ai_analysis,
+            "cache_info": {"hit": False},
+        }
+
+        if not args.no_ai:
+            save_cached_report(url, keyword, args.lang, full_report)
 
     output_path = Path(args.output)
     output_path.write_text(

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GEO & AI Security Scanner — AI 可见度与网站安全合规体检</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+  <div class="max-w-6xl mx-auto px-4 py-8">
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold mb-2 border border-indigo-100">
+          <span>MVP v0.2</span>
+          <span>•</span>
+          <span>0 Token 规则初筛 + 7 天缓存</span>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
+          GEO &amp; AI Security Scanner
+        </h1>
+        <p class="text-sm text-slate-600 mt-1">
+          双视角体检：诊断 AI 助手为什么不推荐你 + 检查网站防爬虫屏蔽与提示词注入风险
+        </p>
+      </div>
+      <a href="/docs" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition self-start">
+        API 文档 (Swagger) ↗
+      </a>
+    </header>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+      <form id="scanForm" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <div class="md:col-span-5">
+          <label for="urlInput" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+            目标网站 URL
+          </label>
+          <input
+            id="urlInput"
+            type="text"
+            required
+            placeholder="例如 https://stripe.com 或 yourdomain.com"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          />
+        </div>
+
+        <div class="md:col-span-4">
+          <label for="keywordInput" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+            核心产品 / 业务关键词
+          </label>
+          <input
+            id="keywordInput"
+            type="text"
+            required
+            placeholder="例如 payment gateway / CRM software"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          />
+        </div>
+
+        <div class="md:col-span-1">
+          <label for="langSelect" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+            语言
+          </label>
+          <select
+            id="langSelect"
+            class="w-full px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="zh">中文</option>
+            <option value="en">EN</option>
+          </select>
+        </div>
+
+        <div class="md:col-span-2">
+          <button
+            id="submitBtn"
+            type="submit"
+            class="w-full px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white font-semibold text-sm transition shadow-sm cursor-pointer"
+          >
+            开始体检
+          </button>
+        </div>
+      </form>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-4 border-t border-slate-100 text-xs text-slate-500">
+        <div class="flex flex-wrap items-center gap-2">
+          <span>快速示例:</span>
+          <button type="button" data-url="https://stripe.com" data-kw="payment gateway" class="preset-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+            stripe.com
+          </button>
+          <button type="button" data-url="https://linear.app" data-kw="project management tool" class="preset-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+            linear.app
+          </button>
+          <button type="button" data-url="https://resend.com" data-kw="email api for developers" class="preset-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+            resend.com
+          </button>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="forceRefresh" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <span>强制跳过 7 天缓存（重新烧 Token 实测）</span>
+        </label>
+      </div>
+    </section>
+
+    <section id="historySection" class="mb-6 hidden">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          最近 7 天缓存记录（点击秒级回放 · 0 Token）
+        </h2>
+      </div>
+      <div id="historyList" class="flex flex-wrap gap-2"></div>
+    </section>
+
+    <div id="loadingBox" class="hidden bg-white rounded-2xl border border-indigo-100 p-8 text-center mb-6 shadow-sm">
+      <div class="inline-block w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-3"></div>
+      <p class="text-sm font-semibold text-slate-800">正在执行网页抓取、AI 爬虫策略与安全合规扫描...</p>
+      <p class="text-xs text-slate-500 mt-1">若未命中 7 天缓存，将调用 Gemini 模型生成模拟推荐评估（约 5-12 秒）</p>
+    </div>
+
+    <div id="errorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-4 mb-6 text-sm"></div>
+
+    <main id="reportContainer" class="hidden space-y-6">
+      <div id="metaBanner" class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs"></div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">GEO 可见度评分</span>
+            <span id="geoScoreBadge" class="text-2xl font-bold text-indigo-600">--/100</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3">
+            <div id="geoScoreBar" class="h-full bg-indigo-600 transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <p id="geoScoreReason" class="text-sm text-slate-600 leading-relaxed"></p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">网站安全与防投毒评分</span>
+            <span id="secScoreBadge" class="text-2xl font-bold text-emerald-600">--/100</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3">
+            <div id="secScoreBar" class="h-full bg-emerald-600 transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <p id="secScoreReason" class="text-sm text-slate-600 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-4">AI 爬虫可读性 &amp; llms.txt</h3>
+          <div id="crawlerList" class="space-y-2.5 mb-4"></div>
+          <div id="llmsTxtStatus" class="pt-3 border-t border-slate-100 text-sm"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-4">安全响应头、防投毒与仿冒监控</h3>
+          <div id="securityDetails" class="space-y-3 text-sm"></div>
+        </div>
+      </div>
+
+      <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 mb-1">模拟 AI 助手购买/选型推荐测试</h3>
+        <p class="text-xs text-slate-500 mb-4">模拟潜在用户向 ChatGPT / Gemini / Perplexity 提问时，目标品牌的曝光表现与竞品优势</p>
+        <div id="qaList" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </section>
+
+      <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 mb-4">Top 3 最高优先级修复建议</h3>
+        <div id="actionsList" class="space-y-3"></div>
+      </section>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">建议部署的 /llms.txt 草稿</h3>
+              <p class="text-xs text-slate-500">上传至网站根目录，帮助大模型精准索引核心产品</p>
+            </div>
+            <button id="copyLlmsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">
+              复制内容
+            </button>
+          </div>
+          <pre id="llmsDraft" class="bg-slate-900 text-slate-100 text-xs p-4 rounded-xl overflow-x-auto whitespace-pre-wrap leading-relaxed flex-1"></pre>
+        </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">AI 友好型官网 FAQ 建议</h3>
+              <p class="text-xs text-slate-500">可直接贴入官网页面或帮助中心</p>
+            </div>
+            <button id="copyFaqBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">
+              复制 FAQ
+            </button>
+          </div>
+          <div id="faqList" class="space-y-3 flex-1"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const scanForm = document.getElementById("scanForm");
+    const urlInput = document.getElementById("urlInput");
+    const keywordInput = document.getElementById("keywordInput");
+    const langSelect = document.getElementById("langSelect");
+    const forceRefreshInput = document.getElementById("forceRefresh");
+    const submitBtn = document.getElementById("submitBtn");
+    const loadingBox = document.getElementById("loadingBox");
+    const errorBox = document.getElementById("errorBox");
+    const reportContainer = document.getElementById("reportContainer");
+    const historySection = document.getElementById("historySection");
+    const historyList = document.getElementById("historyList");
+
+    let currentLlmsText = "";
+    let currentFaqText = "";
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function scoreColorClass(score) {
+      if (score >= 80) return { text: "text-emerald-600", bar: "bg-emerald-500" };
+      if (score >= 60) return { text: "text-amber-600", bar: "bg-amber-500" };
+      return { text: "text-rose-600", bar: "bg-rose-500" };
+    }
+
+    function crawlerBadge(status) {
+      if (status === "allowed") {
+        return '<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">允许</span>';
+      }
+      if (status === "partially_restricted") {
+        return '<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">部分限制</span>';
+      }
+      if (status === "blocked") {
+        return '<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">全站屏蔽</span>';
+      }
+      return '<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">未知</span>';
+    }
+
+    function mentionBadge(pos) {
+      const map = {
+        top_1: ["Top 1 首选推荐", "bg-emerald-50 text-emerald-700 border-emerald-200"],
+        top_3: ["Top 3 推荐", "bg-indigo-50 text-indigo-700 border-indigo-200"],
+        mentioned_late: ["靠后提及", "bg-amber-50 text-amber-700 border-amber-200"],
+        not_mentioned: ["未被提及", "bg-rose-50 text-rose-700 border-rose-200"],
+      };
+      const [label, cls] = map[pos] || ["未知", "bg-slate-100 text-slate-600 border-slate-200"];
+      return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold border ${cls}">${escapeHtml(label)}</span>`;
+    }
+
+    function renderReport(data) {
+      const scan = data.scan_data || {};
+      const meta = scan.meta || {};
+      const aiRead = scan.ai_crawler_readability || {};
+      const sec = scan.security || {};
+      const ai = data.ai_analysis || {};
+      const report = ai.report || {};
+      const cacheInfo = data.cache_info || { hit: false };
+      const tokens = cacheInfo.hit
+        ? { prompt_tokens: 0, output_tokens: 0, total_tokens: 0 }
+        : (ai.token_usage || { prompt_tokens: 0, output_tokens: 0, total_tokens: 0 });
+
+      const cachePill = cacheInfo.hit
+        ? `<span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold">⚡ 命中 7 天缓存 · 0 Token</span>`
+        : `<span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">✨ 实时扫描 · ${tokens.total_tokens} Tokens</span>`;
+
+      const modelLabel = ai.model ? escapeHtml(ai.model) : "rule-only";
+      document.getElementById("metaBanner").innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-semibold text-slate-900">${escapeHtml(meta.final_url)}</span>
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">HTTP ${escapeHtml(meta.http_status ?? "N/A")}</span>
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">关键词: ${escapeHtml(meta.keyword)}</span>
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">模型: ${modelLabel}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          ${cachePill}
+        </div>
+      `;
+
+      const geoScore = Number(report.geo_score || 0);
+      const geoCls = scoreColorClass(geoScore);
+      const geoBadge = document.getElementById("geoScoreBadge");
+      const geoBar = document.getElementById("geoScoreBar");
+      geoBadge.textContent = `${geoScore}/100`;
+      geoBadge.className = `text-2xl font-bold ${geoCls.text}`;
+      geoBar.className = `h-full transition-all duration-500 ${geoCls.bar}`;
+      geoBar.style.width = `${geoScore}%`;
+      document.getElementById("geoScoreReason").textContent = report.geo_score_reason || "";
+
+      const secScore = Number(report.security_score || 0);
+      const secCls = scoreColorClass(secScore);
+      const secBadge = document.getElementById("secScoreBadge");
+      const secBar = document.getElementById("secScoreBar");
+      secBadge.textContent = `${secScore}/100`;
+      secBadge.className = `text-2xl font-bold ${secCls.text}`;
+      secBar.className = `h-full transition-all duration-500 ${secCls.bar}`;
+      secBar.style.width = `${secScore}%`;
+      document.getElementById("secScoreReason").textContent = report.security_score_reason || "";
+
+      const crawlers = (aiRead.robots_txt && aiRead.robots_txt.crawlers) || {};
+      document.getElementById("crawlerList").innerHTML = Object.entries(crawlers)
+        .map(([bot, info]) => `
+          <div class="flex items-start justify-between gap-3 text-sm">
+            <div>
+              <div class="font-medium text-slate-800">${escapeHtml(bot)}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(info.detail)}</div>
+            </div>
+            <div class="shrink-0">${crawlerBadge(info.status)}</div>
+          </div>
+        `)
+        .join("");
+
+      const llms = aiRead.llms_txt || {};
+      document.getElementById("llmsTxtStatus").innerHTML = llms.exists
+        ? `<div class="flex items-center justify-between"><span class="font-medium text-slate-700">/llms.txt 状态</span><span class="text-emerald-700 font-semibold">已部署 (${escapeHtml(llms.content_length)} chars)</span></div>`
+        : `<div class="flex items-center justify-between"><span class="font-medium text-slate-700">/llms.txt 状态</span><span class="text-amber-700 font-semibold">未部署（建议立即补充）</span></div>`;
+
+      const hdr = sec.https_and_headers || {};
+      const ssl = hdr.ssl || {};
+      const headersMap = hdr.security_headers || {};
+      const inj = sec.prompt_injection_check || {};
+      const typo = sec.brand_typosquatting || {};
+      const activeTypos = typo.registered_or_resolvable_variants || [];
+
+      const headerPills = Object.entries(headersMap)
+        .map(([name, info]) => {
+          const cls = info.present
+            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+            : "bg-rose-50 text-rose-700 border-rose-200";
+          const mark = info.present ? "✓" : "✕";
+          return `<span class="px-2 py-0.5 rounded border text-xs ${cls}">${mark} ${escapeHtml(name)}</span>`;
+        })
+        .join(" ");
+
+      const riskMap = {
+        low: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        medium: "bg-amber-50 text-amber-700 border-amber-200",
+        high: "bg-rose-50 text-rose-700 border-rose-200",
+      };
+      const riskCls = riskMap[inj.risk_level] || "bg-slate-100 text-slate-700 border-slate-200";
+
+      document.getElementById("securityDetails").innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-slate-600">HTTPS &amp; SSL 证书</span>
+          <span class="font-medium ${ssl.valid ? "text-emerald-700" : "text-rose-700"}">
+            ${hdr.uses_https ? "HTTPS" : "HTTP"} · ${ssl.valid ? `有效 (剩余 ${escapeHtml(ssl.days_remaining)} 天)` : "无效/异常"}
+          </span>
+        </div>
+        <div>
+          <div class="text-slate-600 mb-1.5">安全响应头 (${escapeHtml(hdr.headers_present_count)}/${escapeHtml(hdr.headers_total_checked)})</div>
+          <div class="flex flex-wrap gap-1.5">${headerPills}</div>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <span class="text-slate-600">提示词注入初筛</span>
+          <span class="px-2 py-0.5 rounded-full text-xs font-semibold border ${riskCls}">
+            风险: ${escapeHtml(inj.risk_level)} · 隐藏节点 ${escapeHtml(inj.hidden_elements_count)} · 注入匹配 ${escapeHtml((inj.suspicious_injections || []).length)}
+          </span>
+        </div>
+        <div class="pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-slate-600">品牌拼写仿冒变体 (${escapeHtml(typo.variants_checked_count)} 个抽查)</span>
+            <span class="font-semibold ${activeTypos.length > 0 ? "text-amber-700" : "text-emerald-700"}">
+              ${activeTypos.length} 个已注册/可解析
+            </span>
+          </div>
+          ${activeTypos.length ? `<div class="text-xs text-slate-500 break-all">${escapeHtml(activeTypos.join(", "))}</div>` : ""}
+        </div>
+      `;
+
+      const qaList = report.simulated_qa || [];
+      document.getElementById("qaList").innerHTML = qaList
+        .map((qa, idx) => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-bold text-slate-400">Q${idx + 1}</span>
+                ${mentionBadge(qa.mention_position)}
+              </div>
+              <h4 class="text-sm font-semibold text-slate-900 mb-2">${escapeHtml(qa.question)}</h4>
+              <p class="text-xs text-slate-600 leading-relaxed mb-2">${escapeHtml(qa.simulated_ai_answer)}</p>
+            </div>
+            <div class="pt-2 border-t border-slate-200 text-xs text-slate-500">
+              <span class="font-semibold text-slate-700">竞品优势: </span>${escapeHtml(qa.competitor_reasons)}
+            </div>
+          </div>
+        `)
+        .join("");
+
+      const actions = report.top_3_actions || [];
+      document.getElementById("actionsList").innerHTML = actions
+        .map((act) => `
+          <div class="rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row md:items-start gap-3">
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">${escapeHtml(act.priority)}</span>
+              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-semibold">${escapeHtml(act.category)}</span>
+            </div>
+            <div class="flex-1">
+              <h4 class="text-sm font-bold text-slate-900">${escapeHtml(act.title)}</h4>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">${escapeHtml(act.action_detail)}</p>
+              <p class="text-xs text-indigo-700 mt-1 font-medium">预期收益: ${escapeHtml(act.expected_impact)}</p>
+            </div>
+          </div>
+        `)
+        .join("");
+
+      currentLlmsText = report.suggested_llms_txt || "";
+      document.getElementById("llmsDraft").textContent = currentLlmsText;
+
+      const faqs = report.suggested_faq || [];
+      currentFaqText = faqs.map((f) => `### ${f.question}\n${f.answer}`).join("\n\n");
+      document.getElementById("faqList").innerHTML = faqs
+        .map((f) => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div class="text-sm font-semibold text-slate-900 mb-1">${escapeHtml(f.question)}</div>
+            <div class="text-xs text-slate-600 leading-relaxed">${escapeHtml(f.answer)}</div>
+          </div>
+        `)
+        .join("");
+
+      reportContainer.classList.remove("hidden");
+    }
+
+    async function loadHistory() {
+      try {
+        const res = await fetch("/api/history");
+        if (!res.ok) return;
+        const data = await res.json();
+        const items = data.items || [];
+        if (!items.length) {
+          historySection.classList.add("hidden");
+          return;
+        }
+        historySection.classList.remove("hidden");
+        historyList.innerHTML = items
+          .map((item) => `
+            <button
+              type="button"
+              class="history-chip inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 text-xs transition shadow-xs cursor-pointer"
+              data-url="${escapeHtml(item.canonical_url)}"
+              data-kw="${escapeHtml(item.keyword)}"
+              data-lang="${escapeHtml(item.lang)}"
+            >
+              <span class="font-semibold text-slate-800">${escapeHtml(item.canonical_url.replace(/^https?:\/\//, ""))}</span>
+              <span class="text-slate-400">·</span>
+              <span class="text-slate-600">${escapeHtml(item.keyword)}</span>
+              <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">G:${escapeHtml(item.geo_score)}</span>
+              <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">S:${escapeHtml(item.security_score)}</span>
+            </button>
+          `)
+          .join("");
+
+        document.querySelectorAll(".history-chip").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const url = btn.dataset.url;
+            const kw = btn.dataset.kw;
+            const lang = btn.dataset.lang || "zh";
+            urlInput.value = url;
+            keywordInput.value = kw;
+            langSelect.value = lang;
+            errorBox.classList.add("hidden");
+
+            const q = new URLSearchParams({ url, keyword: kw, lang });
+            const r = await fetch(`/api/history/report?${q.toString()}`);
+            if (r.ok) {
+              const report = await r.json();
+              renderReport(report);
+            }
+          });
+        });
+      } catch (_) {}
+    }
+
+    scanForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorBox.classList.add("hidden");
+      reportContainer.classList.add("hidden");
+      loadingBox.classList.remove("hidden");
+      submitBtn.disabled = true;
+
+      try {
+        const res = await fetch("/api/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: urlInput.value.trim(),
+            keyword: keywordInput.value.trim(),
+            lang: langSelect.value,
+            force_refresh: forceRefreshInput.checked,
+            use_ai: true,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "请求失败");
+        }
+        renderReport(data);
+        loadHistory();
+      } catch (err) {
+        errorBox.textContent = `扫描失败: ${err.message}`;
+        errorBox.classList.remove("hidden");
+      } finally {
+        loadingBox.classList.add("hidden");
+        submitBtn.disabled = false;
+      }
+    });
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        urlInput.value = btn.dataset.url;
+        keywordInput.value = btn.dataset.kw;
+      });
+    });
+
+    async function copyWithFeedback(btn, text, defaultLabel) {
+      if (!text) return;
+      await navigator.clipboard.writeText(text);
+      btn.textContent = "已复制 ✓";
+      setTimeout(() => {
+        btn.textContent = defaultLabel;
+      }, 1500);
+    }
+
+    document.getElementById("copyLlmsBtn").addEventListener("click", (e) => {
+      copyWithFeedback(e.currentTarget, currentLlmsText, "复制内容");
+    });
+
+    document.getElementById("copyFaqBtn").addEventListener("click", (e) => {
+      copyWithFeedback(e.currentTarget, currentFaqText, "复制 FAQ");
+    });
+
+    loadHistory();
+  </script>
+</body>
+</html>

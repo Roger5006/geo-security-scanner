@@ -2,3 +2,4 @@
 .venv/
 report_output.json
 __pycache__/
+scanner_cache.db
