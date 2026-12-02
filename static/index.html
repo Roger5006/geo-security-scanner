@@ -11,9 +11,9 @@
     <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold mb-2 border border-indigo-100">
-          <span>MVP v0.2</span>
+          <span>MVP v0.4</span>
           <span>•</span>
-          <span>0 Token 规则初筛 + 7 天缓存</span>
+          <span>GEO + 安全合规 + 商业化钩子</span>
         </div>
         <h1 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
           GEO &amp; AI Security Scanner
@@ -22,9 +22,14 @@
           双视角体检：诊断 AI 助手为什么不推荐你 + 检查网站防爬虫屏蔽与提示词注入风险
         </p>
       </div>
-      <a href="/docs" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition self-start">
-        API 文档 (Swagger) ↗
-      </a>
+      <div class="flex flex-wrap items-center gap-2 self-start">
+        <button id="tierStatusBtn" type="button" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border transition cursor-pointer">
+          免费版预览
+        </button>
+        <a href="/docs" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">
+          API 文档 ↗
+        </a>
+      </div>
     </header>
 
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
@@ -88,8 +93,8 @@
           <button type="button" data-url="https://linear.app" data-kw="project management tool" class="preset-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
             linear.app
           </button>
-          <button type="button" data-url="https://resend.com" data-kw="email api for developers" class="preset-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
-            resend.com
+          <button type="button" data-url="https://tally.so" data-kw="free online form builder" class="preset-btn px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+            tally.so
           </button>
         </div>
         <label class="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -110,14 +115,28 @@
 
     <div id="loadingBox" class="hidden bg-white rounded-2xl border border-indigo-100 p-8 text-center mb-6 shadow-sm">
       <div class="inline-block w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-3"></div>
-      <p class="text-sm font-semibold text-slate-800">正在执行网页抓取、AI 爬虫策略与安全合规扫描...</p>
-      <p class="text-xs text-slate-500 mt-1">若未命中 7 天缓存，将调用 Gemini 模型生成模拟推荐评估（约 5-12 秒）</p>
+      <p class="text-sm font-semibold text-slate-800">
+        正在并发执行网页抓取、安全扫描与 AI 推荐评估... <span id="elapsedTimer" class="text-indigo-600 font-mono">0.0s</span>
+      </p>
+      <p class="text-xs text-slate-500 mt-1">已启用 1.5MB 流式截断与单步超时保护（最长 45s 自动兜底）</p>
     </div>
 
     <div id="errorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-4 mb-6 text-sm"></div>
 
     <main id="reportContainer" class="hidden space-y-6">
       <div id="metaBanner" class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs"></div>
+      <div id="warningBanner" class="hidden bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3.5 text-xs"></div>
+
+      <div id="paywallBanner" class="hidden bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl p-5 shadow-md flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-indigo-100 mb-1">Free 免费版钩子预览</div>
+          <h3 class="text-base font-bold">当前仅展示基础评分、第 1 个 AI 选型测试与第 1 条修复建议</h3>
+          <p class="text-xs text-indigo-100 mt-1">解锁 Pro 完整报告（$19 单次）：查看剩余竞品拆解、全部仿冒域名、定制 /llms.txt 草稿、3 组官网 FAQ 与 Markdown 导出。</p>
+        </div>
+        <button id="openUnlockBtn" type="button" class="shrink-0 px-5 py-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 font-bold text-sm shadow-sm transition cursor-pointer">
+          解锁完整报告 ($19) →
+        </button>
+      </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
@@ -128,6 +147,7 @@
           <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3">
             <div id="geoScoreBar" class="h-full bg-indigo-600 transition-all duration-500" style="width: 0%"></div>
           </div>
+          <div id="geoBreakdown" class="hidden flex flex-wrap gap-2 mb-2.5 text-xs"></div>
           <p id="geoScoreReason" class="text-sm text-slate-600 leading-relaxed"></p>
         </div>
 
@@ -145,9 +165,10 @@
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h3 class="text-base font-bold text-slate-900 mb-4">AI 爬虫可读性 &amp; llms.txt</h3>
+          <h3 class="text-base font-bold text-slate-900 mb-4">AI 爬虫可读性、llms.txt &amp; 结构化数据</h3>
           <div id="crawlerList" class="space-y-2.5 mb-4"></div>
           <div id="llmsTxtStatus" class="pt-3 border-t border-slate-100 text-sm"></div>
+          <div id="structuredDataStatus" class="pt-3 mt-3 border-t border-slate-100 text-sm space-y-2"></div>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
@@ -178,6 +199,11 @@
               复制内容
             </button>
           </div>
+          <div id="llmsLockedBox" class="hidden flex-1 rounded-xl border border-dashed border-indigo-200 bg-indigo-50/50 p-6 flex flex-col items-center justify-center text-center">
+            <span class="text-xs font-semibold text-indigo-700 mb-1">🔒 Pro 专属交付物</span>
+            <p class="text-xs text-slate-600 mb-3">已生成定制版 /llms.txt 草稿，解锁后可直接一键复制部署</p>
+            <button type="button" class="unlock-trigger px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition cursor-pointer">解锁查看</button>
+          </div>
           <pre id="llmsDraft" class="bg-slate-900 text-slate-100 text-xs p-4 rounded-xl overflow-x-auto whitespace-pre-wrap leading-relaxed flex-1"></pre>
         </section>
 
@@ -191,10 +217,55 @@
               复制 FAQ
             </button>
           </div>
+          <div id="faqLockedBox" class="hidden flex-1 rounded-xl border border-dashed border-indigo-200 bg-indigo-50/50 p-6 flex flex-col items-center justify-center text-center">
+            <span class="text-xs font-semibold text-indigo-700 mb-1">🔒 Pro 专属交付物</span>
+            <p class="text-xs text-slate-600 mb-3">已生成 3 组高转化 AI 问答 FAQ，解锁后可直接贴入官网</p>
+            <button type="button" class="unlock-trigger px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition cursor-pointer">解锁查看</button>
+          </div>
           <div id="faqList" class="space-y-3 flex-1"></div>
         </section>
       </div>
     </main>
+  </div>
+
+  <div id="unlockModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-slate-900">解锁 Pro 完整体检报告</h3>
+        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed mb-4">
+        解锁后立即可查看全部 3 组模拟 AI 问答与竞品拆解、Top 3 修复行动清单、全部品牌仿冒域名明细、定制 <code class="px-1 py-0.5 bg-slate-100 rounded">/llms.txt</code>、官网 FAQ 并支持导出 Markdown 报告。
+      </p>
+
+      <div id="stripeArea" class="hidden mb-4">
+        <a id="stripePayLink" href="#" target="_blank" class="block w-full text-center px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition">
+          前往 Stripe 支付 ($19) 获取解锁码 ↗
+        </a>
+      </div>
+
+      <form id="unlockForm" class="space-y-3">
+        <div>
+          <label for="proCodeInput" class="block text-xs font-semibold text-slate-600 mb-1">输入 Pro 解锁码</label>
+          <input
+            id="proCodeInput"
+            type="text"
+            placeholder="演示测试可输入 DEMO19"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <div id="unlockError" class="hidden text-xs text-rose-600"></div>
+        <div class="flex items-center gap-2">
+          <button type="submit" class="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition cursor-pointer">
+            确认解锁 (0 Token)
+          </button>
+          <button id="quickDemoBtn" type="button" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition cursor-pointer">
+            一键填 DEMO19
+          </button>
+        </div>
+      </form>
+      <p id="demoHintText" class="text-[11px] text-slate-400 mt-3"></p>
+    </div>
   </div>
 
   <script>
@@ -205,13 +276,60 @@
     const forceRefreshInput = document.getElementById("forceRefresh");
     const submitBtn = document.getElementById("submitBtn");
     const loadingBox = document.getElementById("loadingBox");
+    const elapsedTimer = document.getElementById("elapsedTimer");
     const errorBox = document.getElementById("errorBox");
+    const warningBanner = document.getElementById("warningBanner");
+    const paywallBanner = document.getElementById("paywallBanner");
     const reportContainer = document.getElementById("reportContainer");
     const historySection = document.getElementById("historySection");
     const historyList = document.getElementById("historyList");
+    const tierStatusBtn = document.getElementById("tierStatusBtn");
+
+    const unlockModal = document.getElementById("unlockModal");
+    const unlockForm = document.getElementById("unlockForm");
+    const proCodeInput = document.getElementById("proCodeInput");
+    const unlockError = document.getElementById("unlockError");
 
     let currentLlmsText = "";
     let currentFaqText = "";
+    let currentReportData = null;
+    let timerInterval = null;
+    let savedProCode = localStorage.getItem("geo_pro_code") || "";
+
+    function updateTierHeaderBadge() {
+      if (savedProCode) {
+        tierStatusBtn.textContent = "Pro 已解锁 ✓（点此切回免费视图）";
+        tierStatusBtn.className = "inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition cursor-pointer";
+      } else {
+        tierStatusBtn.textContent = "当前: 免费预览版 · 解锁 Pro";
+        tierStatusBtn.className = "inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition cursor-pointer";
+      }
+    }
+
+    tierStatusBtn.addEventListener("click", () => {
+      if (savedProCode) {
+        savedProCode = "";
+        localStorage.removeItem("geo_pro_code");
+        updateTierHeaderBadge();
+        if (currentReportData) {
+          fetchHistoryOrRescanCurrent();
+        }
+      } else {
+        openUnlockModal();
+      }
+    });
+
+    function openUnlockModal() {
+      unlockError.classList.add("hidden");
+      proCodeInput.value = savedProCode || "";
+      unlockModal.classList.remove("hidden");
+    }
+
+    document.getElementById("openUnlockBtn").addEventListener("click", openUnlockModal);
+    document.getElementById("closeModalBtn").addEventListener("click", () => unlockModal.classList.add("hidden"));
+    document.getElementById("quickDemoBtn").addEventListener("click", () => {
+      proCodeInput.value = "DEMO19";
+    });
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -252,7 +370,98 @@
       return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold border ${cls}">${escapeHtml(label)}</span>`;
     }
 
+    function buildMarkdownReport(data) {
+      const scan = data.scan_data || {};
+      const meta = scan.meta || {};
+      const aiRead = scan.ai_crawler_readability || {};
+      const sec = scan.security || {};
+      const report = (data.ai_analysis || {}).report || {};
+      const sd = (scan.content && scan.content.structured_data) || {};
+      const ld = sd.json_ld || {};
+
+      const lines = [
+        `# GEO & AI Security 体检报告`,
+        ``,
+        `- **目标站点**: ${meta.final_url || meta.input_url}`,
+        `- **核心关键词**: ${meta.keyword}`,
+        `- **扫描时间**: ${meta.scanned_at}`,
+        `- **GEO 总分**: ${report.geo_score}/100（技术可读性 ${report.geo_technical_score ?? "-"}/50 + AI 推荐声量 ${report.geo_visibility_score ?? "-"}/50）`,
+        `- **安全合规评分**: ${report.security_score}/100`,
+        ``,
+        `## 1. 评分依据`,
+        `- **GEO**: ${report.geo_score_reason || ""}`,
+        `- **安全**: ${report.security_score_reason || ""}`,
+        ``,
+        `## 2. 技术可读性与结构化数据`,
+        `- **/llms.txt**: ${aiRead.llms_txt && aiRead.llms_txt.exists ? "已部署 (" + aiRead.llms_txt.content_length + " chars)" : "未部署"}`,
+        `- **Schema.org JSON-LD**: ${(ld.types_found || []).join(", ") || "未检测到"}`,
+        `- **Canonical**: ${sd.canonical_url ? "已配置" : "缺失"}`,
+        ``,
+        `## 3. 模拟 AI 选型推荐测试`,
+      ];
+
+      (report.simulated_qa || []).forEach((qa, idx) => {
+        lines.push(`### Q${idx + 1}: ${qa.question}`);
+        lines.push(`- **提及情况**: ${qa.mention_position}`);
+        lines.push(`- **模拟回答**: ${qa.simulated_ai_answer}`);
+        lines.push(`- **竞品分析**: ${qa.competitor_reasons}`);
+        lines.push(``);
+      });
+
+      lines.push(`## 4. Top 3 优先级修复建议`);
+      (report.top_3_actions || []).forEach((act) => {
+        lines.push(`1. **[${act.category}] ${act.title}**`);
+        lines.push(`   - 执行步骤: ${act.action_detail}`);
+        lines.push(`   - 预期收益: ${act.expected_impact}`);
+      });
+
+      const activeTypos = (sec.brand_typosquatting && sec.brand_typosquatting.registered_or_resolvable_variants) || [];
+      lines.push(``);
+      lines.push(`## 5. 品牌仿冒变体域名 (${activeTypos.length} 个可解析)`);
+      lines.push(activeTypos.length ? activeTypos.map((d) => `- \`${d}\``).join("\n") : "- 暂未发现活跃拼写仿冒变体");
+
+      lines.push(``);
+      lines.push(`## 6. 建议部署的 /llms.txt 草稿`);
+      lines.push("```markdown");
+      lines.push(report.suggested_llms_txt || "");
+      lines.push("```");
+
+      lines.push(``);
+      lines.push(`## 7. 建议官网 FAQ`);
+      (report.suggested_faq || []).forEach((f) => {
+        lines.push(`### ${f.question}`);
+        lines.push(f.answer);
+        lines.push(``);
+      });
+
+      return lines.join("\n");
+    }
+
+    function exportMarkdown() {
+      if (!currentReportData || currentReportData.tier !== "pro") {
+        openUnlockModal();
+        return;
+      }
+      const md = buildMarkdownReport(currentReportData);
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const urlObj = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const host = ((currentReportData.scan_data && currentReportData.scan_data.meta && currentReportData.scan_data.meta.final_url) || "report")
+        .replace(/^https?:\/\//, "")
+        .replace(/[^a-zA-Z0-9.-]/g, "_")
+        .slice(0, 40);
+      a.href = urlObj;
+      a.download = `geo-security-report-${host}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(urlObj);
+    }
+
     function renderReport(data) {
+      currentReportData = data;
+      const isPro = data.tier === "pro";
+      const lockedStats = data.locked_stats || {};
       const scan = data.scan_data || {};
       const meta = scan.meta || {};
       const aiRead = scan.ai_crawler_readability || {};
@@ -260,26 +469,55 @@
       const ai = data.ai_analysis || {};
       const report = ai.report || {};
       const cacheInfo = data.cache_info || { hit: false };
+      const timing = meta.timing_ms || {};
       const tokens = cacheInfo.hit
         ? { prompt_tokens: 0, output_tokens: 0, total_tokens: 0 }
         : (ai.token_usage || { prompt_tokens: 0, output_tokens: 0, total_tokens: 0 });
+
+      paywallBanner.classList.toggle("hidden", isPro);
 
       const cachePill = cacheInfo.hit
         ? `<span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold">⚡ 命中 7 天缓存 · 0 Token</span>`
         : `<span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">✨ 实时扫描 · ${tokens.total_tokens} Tokens</span>`;
 
+      const exportBtnHtml = isPro
+        ? `<button id="exportMdBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold transition cursor-pointer">导出 Markdown 报告 ⬇</button>`
+        : `<button type="button" class="unlock-trigger px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold transition cursor-pointer">🔒 导出 Markdown (Pro)</button>`;
+
+      const scanSecText = timing.total_scan_ms
+        ? ` | 抓取+扫描 ${(timing.total_scan_ms / 1000).toFixed(2)}s`
+        : "";
       const modelLabel = ai.model ? escapeHtml(ai.model) : "rule-only";
+      const displayUrl = (meta.final_url || "").length > 64
+        ? meta.final_url.slice(0, 64) + "..."
+        : (meta.final_url || "");
+
       document.getElementById("metaBanner").innerHTML = `
         <div class="flex flex-wrap items-center gap-2">
-          <span class="font-semibold text-slate-900">${escapeHtml(meta.final_url)}</span>
+          <span class="font-semibold text-slate-900" title="${escapeHtml(meta.final_url)}">${escapeHtml(displayUrl)}</span>
           <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">HTTP ${escapeHtml(meta.http_status ?? "N/A")}</span>
           <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">关键词: ${escapeHtml(meta.keyword)}</span>
-          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">模型: ${modelLabel}</span>
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">模型: ${modelLabel}${escapeHtml(scanSecText)}</span>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           ${cachePill}
+          ${exportBtnHtml}
         </div>
       `;
+
+      const exportMdBtn = document.getElementById("exportMdBtn");
+      if (exportMdBtn) exportMdBtn.addEventListener("click", exportMarkdown);
+
+      const warnings = [];
+      if (meta.fetch_error) warnings.push(`抓取提示: ${meta.fetch_error}`);
+      if (meta.html_bytes_truncated) warnings.push("目标页面 HTML 体积较大，已在 1.5MB 处自动截断以防止卡顿。");
+      if (ai.fallback_reason) warnings.push(`模型切换/降级: ${ai.fallback_reason}`);
+      if (warnings.length) {
+        warningBanner.textContent = warnings.join("  |  ");
+        warningBanner.classList.remove("hidden");
+      } else {
+        warningBanner.classList.add("hidden");
+      }
 
       const geoScore = Number(report.geo_score || 0);
       const geoCls = scoreColorClass(geoScore);
@@ -289,6 +527,17 @@
       geoBadge.className = `text-2xl font-bold ${geoCls.text}`;
       geoBar.className = `h-full transition-all duration-500 ${geoCls.bar}`;
       geoBar.style.width = `${geoScore}%`;
+
+      const geoBreakdownEl = document.getElementById("geoBreakdown");
+      if (report.geo_technical_score != null && report.geo_visibility_score != null) {
+        geoBreakdownEl.innerHTML = `
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">技术可读性 ${escapeHtml(report.geo_technical_score)}/50</span>
+          <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">AI 推荐声量 ${escapeHtml(report.geo_visibility_score)}/50</span>
+        `;
+        geoBreakdownEl.classList.remove("hidden");
+      } else {
+        geoBreakdownEl.classList.add("hidden");
+      }
       document.getElementById("geoScoreReason").textContent = report.geo_score_reason || "";
 
       const secScore = Number(report.security_score || 0);
@@ -319,12 +568,39 @@
         ? `<div class="flex items-center justify-between"><span class="font-medium text-slate-700">/llms.txt 状态</span><span class="text-emerald-700 font-semibold">已部署 (${escapeHtml(llms.content_length)} chars)</span></div>`
         : `<div class="flex items-center justify-between"><span class="font-medium text-slate-700">/llms.txt 状态</span><span class="text-amber-700 font-semibold">未部署（建议立即补充）</span></div>`;
 
+      const sd = (scan.content && scan.content.structured_data) || null;
+      const sdEl = document.getElementById("structuredDataStatus");
+      if (sd) {
+        const ld = sd.json_ld || {};
+        const types = ld.types_found || [];
+        const og = sd.open_graph || {};
+        const typePills = types.length
+          ? types.map((t) => `<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-medium">${escapeHtml(t)}</span>`).join(" ")
+          : `<span class="text-xs text-amber-700 font-medium">未检测到有效 JSON-LD（建议补充 Product / FAQPage / Organization）</span>`;
+        sdEl.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-medium text-slate-700">Schema.org JSON-LD</span>
+            <span class="text-xs font-semibold ${ld.has_geo_schema ? "text-emerald-700" : "text-amber-700"}">
+              ${ld.blocks_count ? `检出 ${escapeHtml(ld.blocks_count)} 块` : "0 块"}
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">${typePills}</div>
+          <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+            <span>Canonical: ${sd.canonical_url ? "✓ 已配置" : "✕ 缺失"}</span>
+            <span>OpenGraph (og:title): ${og["og:title"] ? "✓ 已配置" : "✕ 缺失"}</span>
+          </div>
+        `;
+      } else {
+        sdEl.innerHTML = `<div class="text-xs text-slate-400">旧缓存记录不含 JSON-LD 明细，勾选强制刷新即可查看</div>`;
+      }
+
       const hdr = sec.https_and_headers || {};
       const ssl = hdr.ssl || {};
       const headersMap = hdr.security_headers || {};
       const inj = sec.prompt_injection_check || {};
       const typo = sec.brand_typosquatting || {};
       const activeTypos = typo.registered_or_resolvable_variants || [];
+      const totalTyposCount = isPro ? activeTypos.length : (lockedStats.active_typosquats_count ?? activeTypos.length);
 
       const headerPills = Object.entries(headersMap)
         .map(([name, info]) => {
@@ -342,6 +618,11 @@
         high: "bg-rose-50 text-rose-700 border-rose-200",
       };
       const riskCls = riskMap[inj.risk_level] || "bg-slate-100 text-slate-700 border-slate-200";
+
+      let typoBodyHtml = "";
+      if (activeTypos.length) {
+        typoBodyHtml = `<div class="text-xs text-slate-500 break-all">${escapeHtml(activeTypos.join(", "))}${!isPro && typo.redacted_for_free_tier ? ` ... <button type="button" class="unlock-trigger text-indigo-600 font-semibold underline cursor-pointer">解锁其余 ${totalTyposCount - activeTypos.length} 个域名</button>` : ""}</div>`;
+      }
 
       document.getElementById("securityDetails").innerHTML = `
         <div class="flex items-center justify-between">
@@ -363,16 +644,16 @@
         <div class="pt-2 border-t border-slate-100">
           <div class="flex items-center justify-between mb-1">
             <span class="text-slate-600">品牌拼写仿冒变体 (${escapeHtml(typo.variants_checked_count)} 个抽查)</span>
-            <span class="font-semibold ${activeTypos.length > 0 ? "text-amber-700" : "text-emerald-700"}">
-              ${activeTypos.length} 个已注册/可解析
+            <span class="font-semibold ${totalTyposCount > 0 ? "text-amber-700" : "text-emerald-700"}">
+              ${totalTyposCount} 个已注册/可解析
             </span>
           </div>
-          ${activeTypos.length ? `<div class="text-xs text-slate-500 break-all">${escapeHtml(activeTypos.join(", "))}</div>` : ""}
+          ${typoBodyHtml}
         </div>
       `;
 
       const qaList = report.simulated_qa || [];
-      document.getElementById("qaList").innerHTML = qaList
+      let qaHtml = qaList
         .map((qa, idx) => `
           <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
             <div>
@@ -390,8 +671,21 @@
         `)
         .join("");
 
+      if (!isPro && (lockedStats.locked_qa_count || 0) > 0) {
+        for (let i = 0; i < lockedStats.locked_qa_count; i++) {
+          qaHtml += `
+            <div class="rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 p-4 flex flex-col items-center justify-center text-center min-h-[180px]">
+              <span class="text-xs font-semibold text-indigo-700 mb-1">🔒 Q${qaList.length + i + 1} 深度选型与竞品拆解</span>
+              <p class="text-xs text-slate-500 mb-3">解锁 Pro 报告查看剩余买方高频提问与头部竞品推荐理由</p>
+              <button type="button" class="unlock-trigger px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition cursor-pointer">解锁查看</button>
+            </div>
+          `;
+        }
+      }
+      document.getElementById("qaList").innerHTML = qaHtml;
+
       const actions = report.top_3_actions || [];
-      document.getElementById("actionsList").innerHTML = actions
+      let actionsHtml = actions
         .map((act) => `
           <div class="rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row md:items-start gap-3">
             <div class="flex items-center gap-2 shrink-0">
@@ -407,21 +701,128 @@
         `)
         .join("");
 
-      currentLlmsText = report.suggested_llms_txt || "";
-      document.getElementById("llmsDraft").textContent = currentLlmsText;
-
-      const faqs = report.suggested_faq || [];
-      currentFaqText = faqs.map((f) => `### ${f.question}\n${f.answer}`).join("\n\n");
-      document.getElementById("faqList").innerHTML = faqs
-        .map((f) => `
-          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <div class="text-sm font-semibold text-slate-900 mb-1">${escapeHtml(f.question)}</div>
-            <div class="text-xs text-slate-600 leading-relaxed">${escapeHtml(f.answer)}</div>
+      if (!isPro && (lockedStats.locked_actions_count || 0) > 0) {
+        actionsHtml += `
+          <div class="rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="text-xs text-slate-600">
+              <span class="font-semibold text-indigo-700">🔒 另有 ${lockedStats.locked_actions_count} 条高优先级修复行动清单已锁定</span>
+              （包含完整技术操作步骤与预期收益）
+            </div>
+            <button type="button" class="unlock-trigger shrink-0 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition cursor-pointer">解锁全部建议</button>
           </div>
-        `)
-        .join("");
+        `;
+      }
+      document.getElementById("actionsList").innerHTML = actionsHtml;
+
+      const llmsDraftEl = document.getElementById("llmsDraft");
+      const llmsLockedEl = document.getElementById("llmsLockedBox");
+      const copyLlmsBtn = document.getElementById("copyLlmsBtn");
+      const faqListEl = document.getElementById("faqList");
+      const faqLockedEl = document.getElementById("faqLockedBox");
+      const copyFaqBtn = document.getElementById("copyFaqBtn");
+
+      if (isPro) {
+        currentLlmsText = report.suggested_llms_txt || "";
+        llmsDraftEl.textContent = currentLlmsText;
+        llmsDraftEl.classList.remove("hidden");
+        llmsLockedEl.classList.add("hidden");
+        copyLlmsBtn.classList.remove("hidden");
+
+        const faqs = report.suggested_faq || [];
+        currentFaqText = faqs.map((f) => `### ${f.question}\n${f.answer}`).join("\n\n");
+        faqListEl.innerHTML = faqs
+          .map((f) => `
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div class="text-sm font-semibold text-slate-900 mb-1">${escapeHtml(f.question)}</div>
+              <div class="text-xs text-slate-600 leading-relaxed">${escapeHtml(f.answer)}</div>
+            </div>
+          `)
+          .join("");
+        faqListEl.classList.remove("hidden");
+        faqLockedEl.classList.add("hidden");
+        copyFaqBtn.classList.remove("hidden");
+      } else {
+        currentLlmsText = "";
+        currentFaqText = "";
+        llmsDraftEl.classList.add("hidden");
+        llmsLockedEl.classList.remove("hidden");
+        copyLlmsBtn.classList.add("hidden");
+
+        faqListEl.classList.add("hidden");
+        faqLockedEl.classList.remove("hidden");
+        copyFaqBtn.classList.add("hidden");
+      }
+
+      document.querySelectorAll(".unlock-trigger").forEach((btn) => {
+        btn.addEventListener("click", openUnlockModal);
+      });
 
       reportContainer.classList.remove("hidden");
+    }
+
+    async function fetchHistoryOrRescanCurrent() {
+      const url = urlInput.value.trim();
+      const kw = keywordInput.value.trim();
+      const lang = langSelect.value;
+      if (!url || !kw) return;
+      const q = new URLSearchParams({ url, keyword: kw, lang, pro_code: savedProCode });
+      const r = await fetch(`/api/history/report?${q.toString()}`);
+      if (r.ok) {
+        renderReport(await r.json());
+      }
+    }
+
+    unlockForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      unlockError.classList.add("hidden");
+      const code = proCodeInput.value.trim();
+      if (!code) {
+        unlockError.textContent = "请输入解锁码";
+        unlockError.classList.remove("hidden");
+        return;
+      }
+
+      const targetUrl = (currentReportData && currentReportData.scan_data && currentReportData.scan_data.meta && currentReportData.scan_data.meta.input_url) || urlInput.value.trim();
+      const targetKw = (currentReportData && currentReportData.scan_data && currentReportData.scan_data.meta && currentReportData.scan_data.meta.keyword) || keywordInput.value.trim();
+      const targetLang = langSelect.value || "zh";
+
+      try {
+        const res = await fetch("/api/unlock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: targetUrl,
+            keyword: targetKw,
+            lang: targetLang,
+            pro_code: code,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "解锁失败");
+        }
+        savedProCode = code;
+        localStorage.setItem("geo_pro_code", code);
+        updateTierHeaderBadge();
+        unlockModal.classList.add("hidden");
+        renderReport(data);
+      } catch (err) {
+        unlockError.textContent = err.message;
+        unlockError.classList.remove("hidden");
+      }
+    });
+
+    async function loadConfig() {
+      try {
+        const res = await fetch("/api/config");
+        if (!res.ok) return;
+        const cfg = await res.json();
+        document.getElementById("demoHintText").textContent = cfg.demo_hint || "";
+        if (cfg.has_stripe_link && cfg.stripe_payment_link) {
+          document.getElementById("stripePayLink").href = cfg.stripe_payment_link;
+          document.getElementById("stripeArea").classList.remove("hidden");
+        }
+      } catch (_) {}
     }
 
     async function loadHistory() {
@@ -436,7 +837,9 @@
         }
         historySection.classList.remove("hidden");
         historyList.innerHTML = items
-          .map((item) => `
+          .map((item) => {
+            const shortUrl = item.canonical_url.replace(/^https?:\/\//, "").slice(0, 32);
+            return `
             <button
               type="button"
               class="history-chip inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 text-xs transition shadow-xs cursor-pointer"
@@ -444,13 +847,14 @@
               data-kw="${escapeHtml(item.keyword)}"
               data-lang="${escapeHtml(item.lang)}"
             >
-              <span class="font-semibold text-slate-800">${escapeHtml(item.canonical_url.replace(/^https?:\/\//, ""))}</span>
+              <span class="font-semibold text-slate-800">${escapeHtml(shortUrl)}</span>
               <span class="text-slate-400">·</span>
               <span class="text-slate-600">${escapeHtml(item.keyword)}</span>
               <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">G:${escapeHtml(item.geo_score)}</span>
               <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">S:${escapeHtml(item.security_score)}</span>
             </button>
-          `)
+          `;
+          })
           .join("");
 
         document.querySelectorAll(".history-chip").forEach((btn) => {
@@ -463,7 +867,7 @@
             langSelect.value = lang;
             errorBox.classList.add("hidden");
 
-            const q = new URLSearchParams({ url, keyword: kw, lang });
+            const q = new URLSearchParams({ url, keyword: kw, lang, pro_code: savedProCode });
             const r = await fetch(`/api/history/report?${q.toString()}`);
             if (r.ok) {
               const report = await r.json();
@@ -481,16 +885,28 @@
       loadingBox.classList.remove("hidden");
       submitBtn.disabled = true;
 
+      const startTs = performance.now();
+      elapsedTimer.textContent = "0.0s";
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        elapsedTimer.textContent = `${((performance.now() - startTs) / 1000).toFixed(1)}s`;
+      }, 100);
+
+      const controller = new AbortController();
+      const abortTimer = setTimeout(() => controller.abort(), 45000);
+
       try {
         const res = await fetch("/api/scan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             url: urlInput.value.trim(),
             keyword: keywordInput.value.trim(),
             lang: langSelect.value,
             force_refresh: forceRefreshInput.checked,
             use_ai: true,
+            pro_code: savedProCode,
           }),
         });
         const data = await res.json();
@@ -500,9 +916,14 @@
         renderReport(data);
         loadHistory();
       } catch (err) {
-        errorBox.textContent = `扫描失败: ${err.message}`;
+        const msg = err.name === "AbortError"
+          ? "请求超过 45 秒已自动中止，目标站点网络响应过慢或模型拥堵，请重试或换个 URL。"
+          : err.message;
+        errorBox.textContent = `扫描失败: ${msg}`;
         errorBox.classList.remove("hidden");
       } finally {
+        clearTimeout(abortTimer);
+        if (timerInterval) clearInterval(timerInterval);
         loadingBox.classList.add("hidden");
         submitBtn.disabled = false;
       }
@@ -532,6 +953,8 @@
       copyWithFeedback(e.currentTarget, currentFaqText, "复制 FAQ");
     });
 
+    updateTierHeaderBadge();
+    loadConfig();
     loadHistory();
   </script>
 </body>

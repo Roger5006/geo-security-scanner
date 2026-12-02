@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -11,7 +12,7 @@ from urllib.parse import urlparse
 from scanner import normalize_url
 
 
-DEFAULT_DB_PATH = Path("scanner_cache.db")
+DEFAULT_DB_PATH = Path(os.getenv("SCANNER_DB_PATH", "scanner_cache.db"))
 CACHE_TTL_DAYS = 7
 
 
@@ -37,8 +38,10 @@ def make_cache_key(url: str, keyword: str, lang: str = "zh") -> tuple[str, str, 
 
 
 def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
-    """初始化本地 SQLite 缓存表。"""
-    with sqlite3.connect(db_path) as conn:
+    """初始化本地 SQLite 缓存表（支持自动创建父目录与并发超时）。"""
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(db_path, timeout=10.0) as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS scan_cache (
@@ -71,7 +74,7 @@ def get_cached_report(
     key_hash, _, _, _ = make_cache_key(url, keyword, lang)
     now = datetime.now(timezone.utc)
 
-    with sqlite3.connect(db_path) as conn:
+    with sqlite3.connect(db_path, timeout=10.0) as conn:
         conn.row_factory = sqlite3.Row
         row = conn.execute(
             """
@@ -91,8 +94,7 @@ def get_cached_report(
         return None
 
     if expires_dt <= now:
-        # 已过期则清理
-        with sqlite3.connect(db_path) as conn:
+        with sqlite3.connect(db_path, timeout=10.0) as conn:
             conn.execute("DELETE FROM scan_cache WHERE cache_key = ?", (key_hash,))
             conn.commit()
         return None
@@ -114,10 +116,7 @@ def save_cached_report(
     full_report: dict[str, Any],
     db_path: Path = DEFAULT_DB_PATH,
 ) -> bool:
-    """
-    仅当大模型分析成功（analysis_mode == 'gemini'）时写入 7 天缓存，
-    避免临时降级错误污染缓存。
-    """
+    """仅当大模型分析成功（analysis_mode == 'gemini'）时写入 7 天缓存。"""
     ai_analysis = full_report.get("ai_analysis", {})
     if ai_analysis.get("analysis_mode") != "gemini":
         return False
@@ -131,10 +130,9 @@ def save_cached_report(
     geo_score = report_body.get("geo_score")
     security_score = report_body.get("security_score")
 
-    # 存库时不把临时 cache_info 写死
     clean_payload = {k: v for k, v in full_report.items() if k != "cache_info"}
 
-    with sqlite3.connect(db_path) as conn:
+    with sqlite3.connect(db_path, timeout=10.0) as conn:
         conn.execute(
             """
             INSERT INTO scan_cache (
@@ -173,7 +171,7 @@ def list_recent_scans(
     init_db(db_path)
     now_iso = datetime.now(timezone.utc).isoformat()
 
-    with sqlite3.connect(db_path) as conn:
+    with sqlite3.connect(db_path, timeout=10.0) as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
             """

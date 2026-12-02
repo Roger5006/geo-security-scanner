@@ -1,0 +1,10 @@
+.venv/
+.env
+.git/
+.gitignore
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+report_output.json

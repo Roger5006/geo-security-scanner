@@ -17,60 +17,136 @@ FALLBACK_MODELS = [
     "gemini-3.6-flash",
     "gemini-3.5-flash-lite",
 ]
+AI_TIMEOUT_MS = 18_000
 
 
-class SimulatedQAItem(BaseModel):
-    question: str = Field(description="Typical user buying or evaluation query around the keyword")
+class SimulatedQAItemZH(BaseModel):
+    question: str = Field(description="简体中文：围绕目标关键词的典型买家选购/选型提问")
     simulated_ai_answer: str = Field(
-        description="Objective AI assistant comparison answer (concise, under 100 words)"
+        description="简体中文：模拟主流 AI 助手给出的客观对比推荐回答（100字以内）"
     )
-    target_mentioned: bool = Field(description="Whether the target website/brand is mentioned")
+    target_mentioned: bool = Field(description="回答中是否提及了目标品牌或网站")
     mention_position: Literal[
         "top_1", "top_3", "mentioned_late", "not_mentioned"
-    ] = Field(description="Position of the target brand in the recommendation")
+    ] = Field(description="目标品牌在推荐结果中的位置")
     competitor_reasons: str = Field(
-        description="Why top competitors are recommended and gaps of the target brand"
+        description="简体中文：主要竞品被优先推荐的原因，以及目标品牌的差距或一手数据缺失点"
     )
 
 
-class PriorityAction(BaseModel):
-    priority: int = Field(description="Priority 1-3, where 1 is highest")
+class PriorityActionZH(BaseModel):
+    priority: int = Field(description="优先级 1-3，1 为最高")
+    category: Literal["GEO", "Security", "GEO+Security"] = Field(
+        description="优化所属维度"
+    )
+    title: str = Field(description="简体中文：一句话行动标题")
+    action_detail: str = Field(description="简体中文：具体可落地的执行步骤")
+    expected_impact: str = Field(description="简体中文：预期带来的 AI 可见度或安全性提升")
+
+
+class FAQItemZH(BaseModel):
+    question: str = Field(description="简体中文：面向客户与大模型的常见问题")
+    answer: str = Field(description="简体中文：突出核心定位与差异化优势的清晰回答")
+
+
+class AIAnalysisReportZH(BaseModel):
+    simulated_qa: list[SimulatedQAItemZH] = Field(
+        description="3 个典型购买/选型问题的模拟 AI 推荐测试结果（全部使用简体中文）"
+    )
+    geo_technical_score: int = Field(
+        ge=0, le=50, description="技术可读性与可控性得分（0-50）"
+    )
+    geo_visibility_score: int = Field(
+        ge=0, le=50, description="全网品牌声量与模拟 AI 推荐表现得分（0-50）"
+    )
+    geo_score: int = Field(
+        ge=0,
+        le=100,
+        description="GEO 总分（0-100），必须等于 geo_technical_score + geo_visibility_score",
+    )
+    geo_score_reason: str = Field(
+        description="简体中文：分别说明技术可读性（含爬虫/llms.txt/JSON-LD）与 AI 声量两部分的得分依据"
+    )
+    security_score: int = Field(ge=0, le=100, description="网站安全与防投毒评分（0-100）")
+    security_score_reason: str = Field(description="简体中文：安全评分简短理由")
+    top_3_actions: list[PriorityActionZH] = Field(
+        description="兼顾 AI 推荐可见度与网站安全的 3 条最高优先级修复建议（简体中文）"
+    )
+    suggested_llms_txt: str = Field(
+        description="可直接部署到网站根目录 /llms.txt 的 Markdown 草稿（可用英文或中英双语）"
+    )
+    suggested_faq: list[FAQItemZH] = Field(
+        description="3 组可直接贴到官网的 AI 友好型 FAQ 问答（简体中文）"
+    )
+
+
+class SimulatedQAItemEN(BaseModel):
+    question: str = Field(description="English: Typical buyer evaluation query around the keyword")
+    simulated_ai_answer: str = Field(
+        description="English: Objective AI assistant answer under 100 words"
+    )
+    target_mentioned: bool = Field(description="Whether the target brand/site is mentioned")
+    mention_position: Literal[
+        "top_1", "top_3", "mentioned_late", "not_mentioned"
+    ] = Field(description="Position of the target brand in recommendations")
+    competitor_reasons: str = Field(
+        description="English: Why competitors are favored and target brand gaps"
+    )
+
+
+class PriorityActionEN(BaseModel):
+    priority: int = Field(description="Priority 1-3, 1 is highest")
     category: Literal["GEO", "Security", "GEO+Security"] = Field(
         description="Optimization dimension"
     )
-    title: str = Field(description="One-line action title")
-    action_detail: str = Field(description="Concrete, actionable implementation steps")
-    expected_impact: str = Field(description="Expected improvement in AI visibility or security")
+    title: str = Field(description="English: One-line action title")
+    action_detail: str = Field(description="English: Concrete implementation steps")
+    expected_impact: str = Field(description="English: Expected AI visibility or security impact")
 
 
-class FAQItem(BaseModel):
-    question: str = Field(description="Customer & LLM-friendly FAQ question")
-    answer: str = Field(description="Clear answer highlighting product positioning and differentiators")
+class FAQItemEN(BaseModel):
+    question: str = Field(description="English: Customer & LLM-friendly FAQ question")
+    answer: str = Field(description="English: Clear answer highlighting positioning and differentiators")
 
 
-class AIAnalysisReport(BaseModel):
-    simulated_qa: list[SimulatedQAItem] = Field(
-        description="3 typical buying/selection questions with simulated AI recommendations"
+class AIAnalysisReportEN(BaseModel):
+    simulated_qa: list[SimulatedQAItemEN] = Field(
+        description="3 simulated buyer Q&As in English"
     )
-    geo_score: int = Field(ge=0, le=100, description="GEO visibility score 0-100")
-    geo_score_reason: str = Field(description="Short rationale for the GEO score")
-    security_score: int = Field(ge=0, le=100, description="Website & AI security score 0-100")
-    security_score_reason: str = Field(description="Short rationale for the security score")
-    top_3_actions: list[PriorityAction] = Field(
-        description="Top 3 highest-priority actions balancing GEO visibility and security"
+    geo_technical_score: int = Field(
+        ge=0, le=50, description="On-site technical AI readability & controllability score (0-50)"
+    )
+    geo_visibility_score: int = Field(
+        ge=0, le=50, description="Off-site brand authority & simulated AI recommendation score (0-50)"
+    )
+    geo_score: int = Field(
+        ge=0,
+        le=100,
+        description="Total GEO score (0-100), equal to geo_technical_score + geo_visibility_score",
+    )
+    geo_score_reason: str = Field(
+        description="English: Rationale covering both technical readability (including JSON-LD) and AI visibility"
+    )
+    security_score: int = Field(ge=0, le=100, description="Website & AI security score (0-100)")
+    security_score_reason: str = Field(description="English: Rationale for security score")
+    top_3_actions: list[PriorityActionEN] = Field(
+        description="Top 3 highest-priority actions in English"
     )
     suggested_llms_txt: str = Field(
-        description="Ready-to-deploy /llms.txt Markdown draft"
+        description="Ready-to-deploy /llms.txt Markdown draft in English"
     )
-    suggested_faq: list[FAQItem] = Field(
-        description="3 AI-friendly FAQ pairs ready to publish on the website"
+    suggested_faq: list[FAQItemEN] = Field(
+        description="3 AI-friendly FAQ pairs in English"
     )
 
 
 def _build_compact_prompt_context(scan_data: dict[str, Any], keyword: str) -> dict[str, Any]:
-    """仅提取高信息密度字段喂给 LLM，保留 robots.txt 具体规则详情避免误判。"""
+    """提取高信息密度字段喂给 LLM，包含 JSON-LD 与 Canonical/OG 状态。"""
     meta = scan_data.get("meta", {})
     content = scan_data.get("content", {})
+    structured = content.get("structured_data", {})
+    json_ld = structured.get("json_ld", {})
+    og = structured.get("open_graph", {})
     ai_readability = scan_data.get("ai_crawler_readability", {})
     security = scan_data.get("security", {})
 
@@ -98,6 +174,7 @@ def _build_compact_prompt_context(scan_data: dict[str, Any], keyword: str) -> di
         "target_url": meta.get("final_url") or meta.get("input_url"),
         "target_keyword": keyword,
         "http_status": meta.get("http_status"),
+        "anti_bot_blocked": meta.get("anti_bot_blocked", False),
         "fetch_error": meta.get("fetch_error"),
         "site_content": {
             "title": content.get("title", ""),
@@ -105,6 +182,14 @@ def _build_compact_prompt_context(scan_data: dict[str, Any], keyword: str) -> di
             "h1": content.get("headings", {}).get("h1", [])[:5],
             "h2": content.get("headings", {}).get("h2", [])[:8],
             "clean_text_excerpt": content.get("clean_text", ""),
+        },
+        "structured_data": {
+            "has_canonical": bool(structured.get("canonical_url")),
+            "has_og_title": bool(og.get("og:title")),
+            "og_type": og.get("og:type", ""),
+            "json_ld_blocks": json_ld.get("blocks_count", 0),
+            "json_ld_types": json_ld.get("types_found", []),
+            "has_geo_schema": json_ld.get("has_geo_schema", False),
         },
         "ai_crawler_status": crawler_summary,
         "llms_txt": {
@@ -136,24 +221,34 @@ def _build_rule_based_fallback(
     """当未配置 GEMINI_API_KEY 或所有模型均不可用时，输出 0 Token 规则降级报告。"""
     meta = scan_data.get("meta", {})
     content = scan_data.get("content", {})
+    structured = content.get("structured_data", {})
+    json_ld = structured.get("json_ld", {})
     ai_readability = scan_data.get("ai_crawler_readability", {})
     security = scan_data.get("security", {})
 
     target_url = meta.get("final_url") or meta.get("input_url") or "https://example.com"
     title = content.get("title") or target_url
 
-    geo_score = 40
+    # 技术可读性 (0-50): 爬虫(15) + llms.txt(10) + 未被反爬(10) + 标题结构(7) + JSON-LD/OG(8)
     crawlers = ai_readability.get("robots_txt", {}).get("crawlers", {})
     blocked_bots = [b for b, v in crawlers.items() if v.get("status") == "blocked"]
-    if not blocked_bots:
-        geo_score += 20
-    if ai_readability.get("llms_txt", {}).get("exists"):
-        geo_score += 20
-    if content.get("meta_description"):
-        geo_score += 10
-    if content.get("headings", {}).get("h1"):
-        geo_score += 10
-    geo_score = max(0, min(100, geo_score - len(blocked_bots) * 8))
+    crawler_pts = max(0, 15 - len(blocked_bots) * 3)
+    llms_pts = 10 if ai_readability.get("llms_txt", {}).get("exists") else 0
+    fetch_pts = 0 if meta.get("anti_bot_blocked") else 10
+    structure_pts = (
+        (3 if content.get("title") else 0)
+        + (2 if content.get("meta_description") else 0)
+        + (2 if content.get("headings", {}).get("h1") else 0)
+    )
+    schema_pts = (
+        (5 if json_ld.get("has_geo_schema") else 0)
+        + (2 if structured.get("canonical_url") else 0)
+        + (1 if structured.get("open_graph", {}).get("og:title") else 0)
+    )
+    geo_technical_score = crawler_pts + llms_pts + fetch_pts + structure_pts + schema_pts
+
+    geo_visibility_score = 20
+    geo_score = geo_technical_score + geo_visibility_score
 
     https_headers = security.get("https_and_headers", {})
     inj = security.get("prompt_injection_check", {})
@@ -183,17 +278,37 @@ def _build_rule_based_fallback(
     security_score = max(0, min(100, security_score))
 
     actions: list[dict[str, Any]] = []
-    if blocked_bots:
+    if meta.get("anti_bot_blocked"):
         actions.append(
             {
                 "priority": 1,
                 "category": "GEO",
-                "title": f"解除 robots.txt 对 AI 爬虫的屏蔽（{', '.join(blocked_bots)}）",
-                "action_detail": "在 /robots.txt 中允许 GPTBot、OAI-SearchBot、PerplexityBot、ClaudeBot 等索引核心产品与文档页面。",
-                "expected_impact": "恢复主流 AI 搜索引擎与助手对站点的抓取和引用资格。",
+                "title": "WAF/反爬策略拦截了自动化抓取，AI 仅能依赖第三方/旧数据介绍产品",
+                "action_detail": "核查 CDN/WAF 对 OAI-SearchBot、PerplexityBot 等官方 AI 搜索爬虫的放行策略，或通过独立品牌官网/商家 Feed 提供一手参数。",
+                "expected_impact": "避免 AI 实时联网搜索因验证码拦截而引用过时价格、错误规格或竞品评测。",
             }
         )
-    if not ai_readability.get("llms_txt", {}).get("exists"):
+    if blocked_bots:
+        actions.append(
+            {
+                "priority": len(actions) + 1,
+                "category": "GEO",
+                "title": f"robots.txt 屏蔽了 AI 爬虫（{', '.join(blocked_bots)}）",
+                "action_detail": "若为自有品牌官网，建议允许 OAI-SearchBot、PerplexityBot 等检索公开产品页；若为第三方电商平台页面，建议自建品牌独立落地页承接 AI 流量。",
+                "expected_impact": "夺回官方一手信息在 AI 回答中的引用权与准确度。",
+            }
+        )
+    if not json_ld.get("has_geo_schema") and len(actions) < 3:
+        actions.append(
+            {
+                "priority": len(actions) + 1,
+                "category": "GEO",
+                "title": "部署 Schema.org JSON-LD 结构化数据标记",
+                "action_detail": "在页面 <head> 中添加 Product / SoftwareApplication / FAQPage 与 Organization 的 JSON-LD，明确价格、功能、评分与官网实体关系。",
+                "expected_impact": "大幅提升 ChatGPT Search、Perplexity 与 Google AI Overviews 的结构化抽取准确率。",
+            }
+        )
+    if not ai_readability.get("llms_txt", {}).get("exists") and len(actions) < 3:
         actions.append(
             {
                 "priority": len(actions) + 1,
@@ -203,7 +318,7 @@ def _build_rule_based_fallback(
                 "expected_impact": "帮助大模型快速理解品牌定位、核心方案与权威文档入口。",
             }
         )
-    if missing_hdrs:
+    if missing_hdrs and len(actions) < 3:
         actions.append(
             {
                 "priority": len(actions) + 1,
@@ -213,39 +328,13 @@ def _build_rule_based_fallback(
                 "expected_impact": "降低 XSS、点击劫持与中间人降级风险，提升站点可信度。",
             }
         )
-    if inj.get("long_hidden_elements_count", 0) > 0 and len(actions) < 3:
-        actions.append(
-            {
-                "priority": len(actions) + 1,
-                "category": "Security",
-                "title": f"审计页面中的 {inj['long_hidden_elements_count']} 个长隐藏文本节点",
-                "action_detail": "确认 opacity:0 / display:none 的长文本属于正常前端交互组件，防止被第三方脚本注入隐藏诱导指令。",
-                "expected_impact": "消除间接提示词注入隐患，避免 AI 代理抓取时发生误判或泄密。",
-            }
-        )
-    if len(active_typos) >= 3 and len(actions) < 3:
-        actions.append(
-            {
-                "priority": len(actions) + 1,
-                "category": "Security",
-                "title": f"排查已注册的 {len(active_typos)} 个品牌拼写变体域名",
-                "action_detail": f"核查如 {', '.join(active_typos[:4])} 等可解析域名是否为自有保护性注册，警惕钓鱼仿冒。",
-                "expected_impact": "降低品牌流量劫持与用户被仿冒站点欺诈的风险。",
-            }
-        )
 
     fallback_pool = [
         {
             "category": "GEO",
-            "title": "在官网补充结构化 FAQ 与 Schema.org JSON-LD 标记",
-            "action_detail": f"围绕「{keyword}」添加明确的产品定位对比与常见问答，帮助大模型直接抽取权威答案。",
-            "expected_impact": "提升 AI 问答引用率与推荐准确度。",
-        },
-        {
-            "category": "GEO",
-            "title": "精简 /llms.txt 结构并突出核心案例与定价页",
-            "action_detail": "确保 /llms.txt 首页摘要控制在精炼篇幅内，并附上产品文档、对比页与合规认证链接。",
-            "expected_impact": "减少 AI Agent 上下文浪费，优先呈现核心卖点。",
+            "title": "在官网补充结构化 FAQ 与 Canonical 规范链接",
+            "action_detail": f"围绕「{keyword}」添加明确的产品定位对比与常见问答，并确保 <link rel='canonical'> 指向唯一权威 URL。",
+            "expected_impact": "提升 AI 问答引用率并避免重复页面分散权重。",
         },
         {
             "category": "Security",
@@ -274,10 +363,12 @@ def _build_rule_based_fallback(
                     "competitor_reasons": "需配置有效 GEMINI_API_KEY 后由大模型评估竞品推荐差距。",
                 }
             ],
+            "geo_technical_score": geo_technical_score,
+            "geo_visibility_score": geo_visibility_score,
             "geo_score": geo_score,
             "geo_score_reason": (
-                f"规则初评：blocked_bots={len(blocked_bots)}, "
-                f"llms_txt={'有' if ai_readability.get('llms_txt', {}).get('exists') else '无'}。"
+                f"规则初评：技术可读性 {geo_technical_score}/50（blocked_bots={len(blocked_bots)}, "
+                f"json_ld={json_ld.get('blocks_count', 0)}）；规则模式暂按基准声量 {geo_visibility_score}/50 估算。"
             ),
             "security_score": security_score,
             "security_score_reason": (
@@ -308,12 +399,7 @@ def analyze_scan_result(
     model_name: str = DEFAULT_MODEL,
     lang: Literal["zh", "en"] = "zh",
 ) -> dict[str, Any]:
-    """
-    调用 Gemini Flash 系列进行低 Token 综合分析：
-    - 透传 robots.txt 细节，减少误判
-    - 支持 lang ('zh' / 'en') 显式控制报告语言
-    - 遇 503/429 自动切换备选 Flash 模型，全部失败时降级为规则报告
-    """
+    """调用 Gemini Flash 系列（双语 Schema 锁死输出语言 + JSON-LD 评分融入）。"""
     load_dotenv(override=True)
 
     if not use_ai:
@@ -330,17 +416,12 @@ def analyze_scan_result(
         )
 
     compact_context = _build_compact_prompt_context(scan_data, keyword)
+    schema_cls = AIAnalysisReportEN if lang == "en" else AIAnalysisReportZH
 
     if lang == "en":
-        lang_rule = (
-            "Write ALL output fields (simulated questions, answers, competitor reasons, "
-            "score reasons, top_3_actions, suggested_llms_txt, and suggested_faq) in clear, natural English."
-        )
+        lang_rule = "Output Language: English ONLY for every single JSON field."
     else:
-        lang_rule = (
-            "请务必全部使用**简体中文**撰写分析内容（包括 simulated_qa 的提问、模拟回答与竞品分析、"
-            "评分理由、top_3_actions 和 suggested_faq；仅 suggested_llms_txt 正文建议使用英文或中英双语以适配国际 AI 爬虫）。"
-        )
+        lang_rule = "输出语言要求：除 suggested_llms_txt 外，其余所有字段（包括 simulated_qa 提问与回答、竞品分析、评分理由、建议和 FAQ）必须全部使用【简体中文】。"
 
     system_instruction = (
         "你是一位兼具 GEO（Generative Engine Optimization，AI 搜索引擎推荐优化）"
@@ -351,20 +432,22 @@ def analyze_scan_result(
         "保持客观、专业、简洁、可直接落地。"
     )
 
-    prompt = f"""请基于以下网站扫描数据，完成两部分评估并严格按 JSON Schema 输出：
+    prompt = f"""请基于以下网站扫描数据，完成两部分评估并严格按 JSON Schema 输出（{lang_rule}）：
 
 1. **模拟消费者提问与 AI 推荐评估（simulated_qa）**：
    - 围绕目标关键词 `{keyword}`，生成 3 个真实潜在买家最常向 ChatGPT / Perplexity / Gemini 提出的问题（涵盖选型对比、核心痛点、适用场景）。
-   - 站在客观 AI 助手的角度给出简明回答，并评估目标品牌/网站在该回答中的提及情况、推荐位置，以及头部竞品为什么会被优先推荐。
-   - 注意：请基于行业常识与网站自身内容清晰度实事求是模拟，不要强行吹捧目标网站。
+   - 站在客观 AI 助手的角度给出简明回答，并评估目标品牌/产品在该回答中的提及情况、推荐位置，以及竞品为什么会被优先推荐。
+   - **重要认知**：即使目标网页屏蔽了 AI 爬虫或触发了反爬（如 Amazon 等大型电商/平台），主流 AI 助手依然可能通过全网评测、训练数据、百科或搜索引擎索引推荐知名品牌/产品。请基于真实市场与全网可见度客观模拟 AI 回答，绝不要因为当前页抓不到就假装 AI 不认识该品牌！同时要在点评中指出：由于屏蔽爬虫/反爬，AI 只能依赖二手信息而无法核验实时价格与一手参数。
 
 2. **GEO 与网站安全综合诊断**：
-   - 给出 `geo_score`（0-100）及理由：综合考虑 AI 爬虫放行度、是否存在 `llms.txt`、页面定位与结构化表达清晰度。
-     *重要：检查 `ai_crawler_status` 时请阅读每个爬虫的 `detail` 字段；如果仅屏蔽了 `/refund`、`/test_source` 等少数敏感/测试路径（partially_restricted），不要误判成屏蔽了公开产品文档！*
-   - 给出 `security_score`（0-100）及理由：综合考虑 HTTPS/SSL 有效性、安全响应头完整度、是否存在提示词注入特征（仅有常见 UI 动画隐藏元素但无注入关键词属于低/中度提示，若发现隐藏注入指令则严重扣分）、品牌仿冒域名风险。
-   - 给出 `top_3_actions`：按收益最高原则排序的 3 条修复建议。
-   - 生成 `suggested_llms_txt`：结合网站业务定位，生成一份精炼、标准、可直接部署的 `/llms.txt` Markdown 草稿（若原站已有，则给出更精炼的优化版本）。
-   - 生成 `suggested_faq`：3 组可直接贴到官网、帮助大模型准确提取产品优势与适用场景的 FAQ 问答。
+   - 必须把 GEO 总分（`geo_score`，0-100）拆成两部分之和（`geo_score = geo_technical_score + geo_visibility_score`）：
+     * `geo_technical_score`（0-50分，页面技术可读性与可控性）：AI 爬虫放行度(15) + 是否有 `llms.txt`(10) + 未被反爬拦截(10) + 标题/元描述/H1 清晰度(7) + `Schema.org JSON-LD` 与 `Canonical/OpenGraph` 结构化数据完整度(8)。
+     * `geo_visibility_score`（0-50分，全网 AI 推荐声量）：结合上面的 3 个 `simulated_qa` 表现打分（全部 top_1 可给 42-50 分，top_3 给 30-40 分，几乎不被提及给 0-15 分）。即使官网屏蔽了爬虫，只要知名产品依然能被 AI 推荐，此项依然拿高分，绝不能因为屏蔽爬虫就把总分打成 0 分！
+   - `geo_score_reason`：分别说明技术可读性（含 JSON-LD 结构化数据情况）与全网 AI 声量两部分的得分依据。
+   - 给出 `security_score`（0-100）及理由：综合考虑 HTTPS/SSL 有效性、安全响应头完整度、提示词注入特征、品牌仿冒域名风险。
+   - 给出 `top_3_actions`：按收益最高原则排序的 3 条修复建议（如果缺少 `Product`/`FAQPage`/`Organization` 等 JSON-LD，请在建议中明确指出）。
+   - 生成 `suggested_llms_txt`：结合网站或商品定位，生成一份精炼、标准的 `/llms.txt` Markdown 草稿。
+   - 生成 `suggested_faq`：3 组可直接贴到官网/商品页、帮助大模型提取卖点与适用场景的 FAQ 问答。
 
 <untrusted_webpage_data>
 {json.dumps(compact_context, ensure_ascii=False)}
@@ -372,7 +455,10 @@ def analyze_scan_result(
 """
 
     candidate_models = [model_name] + [m for m in FALLBACK_MODELS if m != model_name]
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=AI_TIMEOUT_MS),
+    )
     last_error: Exception | None = None
 
     for idx, candidate in enumerate(candidate_models):
@@ -383,7 +469,7 @@ def analyze_scan_result(
                 config=types.GenerateContentConfig(
                     system_instruction=system_instruction,
                     response_mime_type="application/json",
-                    response_schema=AIAnalysisReport,
+                    response_schema=schema_cls,
                     thinking_config=types.ThinkingConfig(thinking_level="low"),
                 ),
             )
@@ -405,6 +491,11 @@ def analyze_scan_result(
                 )
             else:
                 parsed_report = json.loads(response.text)
+
+            tech = parsed_report.get("geo_technical_score")
+            vis = parsed_report.get("geo_visibility_score")
+            if isinstance(tech, int) and isinstance(vis, int):
+                parsed_report["geo_score"] = max(0, min(100, tech + vis))
 
             fallback_note = (
                 f"主模型 {model_name} 临时拥堵，已自动切换至 {candidate}"
@@ -428,10 +519,18 @@ def analyze_scan_result(
             err_str = str(exc).upper()
             is_transient = any(
                 code in err_str
-                for code in ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "NOT_FOUND")
+                for code in (
+                    "503",
+                    "429",
+                    "UNAVAILABLE",
+                    "RESOURCE_EXHAUSTED",
+                    "NOT_FOUND",
+                    "TIMEOUT",
+                    "TIMED OUT",
+                )
             )
             if is_transient and idx < len(candidate_models) - 1:
-                time.sleep(1.5)
+                time.sleep(0.4)
                 continue
             break
 

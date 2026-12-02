@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: geo-security-scanner
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PRO_UNLOCK_CODE
+        value: DEMO19
+      - key: STRIPE_PAYMENT_LINK
+        sync: false
